@@ -765,8 +765,11 @@ class MultiSeriesLoadPanel(wx.ScrolledWindow):
         self.fnum_zpad.SetValue(settings['load_fnum_zpad'])
 
     def _on_load_settings(self, evt):
+        dirctrl_panel = wx.FindWindowByName('DirCtrlPanel')
+        load_path = dirctrl_panel.getDirLabel()
+
         dialog = wx.FileDialog(self, message='Select a file',
-            style=wx.FD_OPEN|wx.FD_FILE_MUST_EXIST)
+            defaultDir=load_path, style=wx.FD_OPEN|wx.FD_FILE_MUST_EXIST)
 
         # Show the dialog and get user input
         if dialog.ShowModal() == wx.ID_OK:
@@ -940,10 +943,7 @@ class MultiSeriesRangePanel(wx.ScrolledWindow):
 
         self.executor = None
 
-        if platform.system() == 'Darwin' and RAWGlobals.frozen:
-            self.single_proc = True
-        else:
-            self.single_proc = False
+        self.single_proc = False
 
         self.load_futures = []
         self.loading_timer = wx.Timer(self)
@@ -1140,11 +1140,11 @@ class MultiSeriesRangePanel(wx.ScrolledWindow):
             for series_data in self.load_series_data:
                 if series_data['series'] is None:
                     if self.single_proc:
-                        series_future = self.executor.submit(RAWAPI.load_profiles,
+                        series_future = self.executor.submit(RAWAPI.load_files,
                             series_data['files'], self.series_frame.raw_settings)
                     else:
                         settings = copy.deepcopy(self.series_frame.raw_settings)
-                        series_future = self.executor.apply_async(RAWAPI.load_profiles,
+                        series_future = self.executor.apply_async(RAWAPI.load_files,
                             args=(series_data['files'], settings))
                 else:
                     series_future = DummyLoadFuture(series_data['series'])
@@ -1184,10 +1184,10 @@ class MultiSeriesRangePanel(wx.ScrolledWindow):
 
 
             if self.single_proc:
-                results = [future.result() for future in self.series_futures]
+                results = [future.result()[0] for future in self.series_futures]
                 self.executor.shutdown()
             else:
-                results = [future.get() for future in self.series_futures]
+                results = [future.get()[0] for future in self.series_futures]
                 self.executor.join()
 
             for i, sasms in enumerate(results):
@@ -2522,9 +2522,12 @@ class MultiSeriesProfilesPanel(wx.ScrolledWindow):
                 self.multi_series_results['i0er'], self.multi_series_results['mwvc'],
                 self.multi_series_results['mwvp'],])
 
+            dirctrl_panel = wx.FindWindowByName('DirCtrlPanel')
+            load_path = dirctrl_panel.getDirLabel()
+
             dialog = wx.FileDialog(self, message=("Please select save "
                 "directory and enter save file name"), style = wx.FD_SAVE,
-                defaultFile = 'multi_series_data.csv')
+                defaultDir=load_path, defaultFile = 'multi_series_data.csv')
 
             if dialog.ShowModal() == wx.ID_OK:
                 save_path = dialog.GetPath()
@@ -2630,9 +2633,12 @@ class MultiSeriesProfilesPanel(wx.ScrolledWindow):
         wx.CallAfter(self._process_data)
 
     def _on_save_settings(self, evt):
+        dirctrl_panel = wx.FindWindowByName('DirCtrlPanel')
+        load_path = dirctrl_panel.getDirLabel()
+
         dialog = wx.FileDialog(self.series_frame,
             message='Please select save directory and enter save file name',
-            wildcard='*.json', style=wx.FD_SAVE)
+            defaultDir=load_path, wildcard='*.json', style=wx.FD_SAVE)
 
         # Show the dialog and get user input
         if dialog.ShowModal() == wx.ID_OK:
@@ -2656,8 +2662,11 @@ class MultiSeriesProfilesPanel(wx.ScrolledWindow):
                 f.write(settings_str)
 
     def _on_load_cal(self, evt):
+        dirctrl_panel = wx.FindWindowByName('DirCtrlPanel')
+        load_path = dirctrl_panel.getDirLabel()
+
         dialog = wx.FileDialog(self.series_frame, message='Select calibration file',
-            wildcard='*.csv', style=wx.FD_OPEN|wx.FD_FILE_MUST_EXIST)
+            defaultDir=load_path, wildcard='*.csv', style=wx.FD_OPEN|wx.FD_FILE_MUST_EXIST)
 
         # Show the dialog and get user input
         if dialog.ShowModal() == wx.ID_OK:
