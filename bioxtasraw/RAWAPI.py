@@ -1853,7 +1853,7 @@ def mw_vc(profile, rg=None, i0=None, protein=True, cutoff='Manual', qmax=0.3,
 
 
     mw, mw_err, vcor, qr = SASCalc.calcVcMW(profile, rg, i0, qmax,
-        A_prot, B_prot, A_rna, B_rna, protein, unit)
+        A_prot, B_prot, A_rna, B_rna, protein, unit=unit)
 
     if protein:
         vc_type = 'Protein'

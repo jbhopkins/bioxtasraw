@@ -4,6 +4,7 @@ import shutil
 
 import pytest
 import numpy as np
+from scipy import integrate
 
 raw_path = os.path.abspath(os.path.join('.', __file__, '..', '..'))
 if raw_path not in os.sys.path:
@@ -69,15 +70,70 @@ def test_mw_vp(clean_gi_sub_profile, old_settings):
     assert pvol == 327960.1065457371
     assert qmax == 0.23799429
 
+def test_mw_vp_units(clean_gi_sub_profile):
+    profile = copy.deepcopy(clean_gi_sub_profile)
+    profile_nm = copy.deepcopy(clean_gi_sub_profile)
+    profile_nm.scaleRawQ(10)
+    profile_nm.setParameter('unit', '1/nm')
+
+    rg, i0, _, _, qmin = raw.auto_guinier(profile)[:5]
+
+    mw, pvol_cor, pvol, _ = raw.mw_vp(profile, rg=rg, i0=i0, qmin=qmin,
+        cutoff='Manual', qmax=0.28)
+    mw_nm, pvol_cor_nm, pvol_nm, _ = raw.mw_vp(profile_nm, rg=rg/10, i0=i0,
+        qmin=qmin*10, cutoff='Manual', qmax=2.8)
+
+    assert np.allclose(mw_nm, mw)
+    assert np.allclose(pvol_nm, pvol)
+    assert np.allclose(pvol_cor_nm, pvol_cor)
+
 def test_mw_vc(clean_gi_sub_profile, old_settings):
     profile = copy.deepcopy(clean_gi_sub_profile)
 
     mw, vcor, mw_err, qmax = raw.mw_vc(profile, settings=old_settings)
 
-    assert mw == 157.024044893903
-    assert vcor == 805.9942596873724
-    assert mw_err == 12.530923545130383
+    assert mw == 145.09526582282663
+    assert vcor == 774.7748056547058
+    assert mw_err == 12.045549627261789
     assert qmax == 0.282996847
+
+def test_mw_vc_matches_stored_value(clean_gi_sub_profile):
+    # The data file header has a M.W. saved from a previous RAW analysis
+    profile = copy.deepcopy(clean_gi_sub_profile)
+    stored = profile.getParameter('analysis')['molecularWeight']['VolumeOfCorrelation']
+    stored_mw = float(stored['MW'])
+    stored_vcor = float(stored['Vcor'])
+
+    mw, vcor, mw_err, qmax = raw.mw_vc(profile, cutoff='Default')
+
+    assert np.allclose(mw, stored_mw)
+    assert np.allclose(vcor, stored_vcor)
+
+@pytest.mark.parametrize('unit, q_scale', [('', 1), ('1/A', 1), ('1/nm', 10)])
+def test_mw_vc_units(unit, q_scale):
+    # Sphere with a radius of 30 A, starting at q=0.01 1/A
+    radius = 30.
+    rg = radius*np.sqrt(3./5.)
+    qmax = 0.3
+
+    def sphere(q):
+        qr = q*radius
+        return (3*(np.sin(qr)-qr*np.cos(qr))/qr**3)**2
+
+    q = np.linspace(0.01, qmax, 581)
+    profile = raw.make_profile(q*q_scale, sphere(q), np.full_like(q, 1e-3),
+        'sphere')
+    profile.setParameter('unit', unit)
+
+    mw, vcor, mw_err, qmax_used = raw.mw_vc(profile, rg=rg/q_scale, i0=1.,
+        qmax=qmax*q_scale)
+
+    # Volume of correlation from the full integral, including q<0.01
+    q_full = np.linspace(1e-6, qmax, 20001)
+    vc = 1./integrate.trapezoid(q_full*sphere(q_full), q_full)
+
+    assert np.allclose(vcor, vc, rtol=1e-3)
+    assert np.allclose(mw, vc**2/rg/0.1231/1000., rtol=1e-3)
 
 @pytest.mark.atsas
 def test_mw_bayes(clean_gi_sub_profile):

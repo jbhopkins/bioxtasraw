@@ -324,11 +324,13 @@ def calcVpMW(q, i, err, rg, i0, rg_qmin, vp_density, qmax, unit=''):
         temp_q = q/10
         temp_rg = rg*10
         temp_qmax = qmax/10
+        temp_qmin = rg_qmin/10
 
     else:
         temp_q = q
         temp_rg = rg
         temp_qmax = qmax
+        temp_qmin = rg_qmin
 
     if temp_qmax not in temp_q:
         idx = np.argmin(np.abs(temp_q-temp_qmax))
@@ -348,7 +350,7 @@ def calcVpMW(q, i, err, rg, i0, rg_qmin, vp_density, qmax, unit=''):
 
     if i0 > 0:
         #Calculate the Porod Volume
-        pVolume = porodVolume(temp_q, i, err, temp_rg, i0, interp = True, rg_qmin=rg_qmin)
+        pVolume = porodVolume(temp_q, i, err, temp_rg, i0, interp = True, rg_qmin=temp_qmin)
 
         if pVolume == -1:
             mw = -1
